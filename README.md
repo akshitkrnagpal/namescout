@@ -1,8 +1,10 @@
 # namescout
 
-`namescout` checks one potential name across domain TLDs, npm, and GitHub. Its
-default output is a compact, borderless table designed to be readable without
-repeating the candidate name in every row.
+[![CI](https://github.com/akshitkrnagpal/namescout/actions/workflows/ci.yml/badge.svg)](https://github.com/akshitkrnagpal/namescout/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/akshitkrnagpal/namescout)](https://github.com/akshitkrnagpal/namescout/releases/latest)
+
+Check a product name across domains, npm package and organization namespaces,
+and GitHub's shared user/organization namespace from one command.
 
 ```console
 $ namescout potentialname --tld com,dev,io --npm package,org --github
@@ -15,44 +17,105 @@ npm-org  free
 github   free
 ```
 
-## Build and use
+The compact, borderless output avoids repeating the candidate and works well in
+terminals, scripts, and AI-assisted workflows.
+
+## Install
+
+### Homebrew
+
+```sh
+brew install akshitkrnagpal/tap/namescout
+```
+
+Upgrade an existing installation with:
+
+```sh
+brew update
+brew upgrade namescout
+```
+
+### Build from source
 
 Go 1.23 or newer is required.
 
 ```sh
-go build -o namescout .
-./namescout potentialname --tld com,dev,io --npm --github
+git clone https://github.com/akshitkrnagpal/namescout.git
+cd namescout
+make build
+./bin/namescout --version
+```
+
+## Usage
+
+```text
+namescout <name> [--tld com,dev,io] [--npm package,org] [--github]
+```
+
+Examples:
+
+```sh
+# Domains only
+namescout prosewire --tld com,dev,io
+
+# Both npm namespaces
+namescout prosewire --npm package,org
+
+# One npm namespace
+namescout prosewire --npm org
+
+# Everything together with a longer deadline
+namescout prosewire --tld com,dev,io --npm package,org --github --timeout 20s
 ```
 
 Flags can appear before or after the name. `--tld` is repeatable and accepts a
-leading dot. Use `--timeout 20s` to change the overall 10-second timeout.
+leading dot. `--npm package`, `--npm org`, and `--npm package,org` select npm
+namespaces; bare `--npm` checks both for backward compatibility.
 
-Use `--npm package`, `--npm org`, or `--npm package,org` to select npm
-namespaces. Bare `--npm` checks both for backward compatibility. For example,
-`prosewire` and `@prosewire` are different namespaces.
+| Target | What is checked | Method |
+|---|---|---|
+| `.tld` | Domain registration | Authoritative RDAP, with WHOIS fallback |
+| `npm-pkg` | Unscoped npm package | npm registry package metadata |
+| `npm-org` | npm organization/scope | npm registry organization endpoint |
+| `github` | GitHub username or organization | GitHub users API |
 
-GitHub allows unauthenticated checks, but those have a low API rate limit. Set
-`GITHUB_TOKEN` (or `GH_TOKEN`) to use authenticated requests.
+GitHub checks work without authentication. Set `GITHUB_TOKEN` or `GH_TOKEN` to
+use authenticated requests and receive a higher API rate limit.
 
-## Statuses and exit codes
+## Results and exit codes
 
-- `free`: no registration/package/account was found.
-- `taken`: the name exists.
-- `unknown`: the service failed, rate-limited the request, does not expose RDAP,
-  or the name is invalid for that service. A detail column appears only in this
-  case.
+| Status | Meaning |
+|---|---|
+| `free` | The provider did not find the name. |
+| `taken` | The provider found an existing registration or account. |
+| `unknown` | The check failed, was rate-limited, was unsupported, or received invalid input. |
 
-Exit code `0` means every requested check completed, even if names were taken.
-Exit code `1` means at least one result was unknown or output failed. Exit code
-`2` is a usage error.
+The `DETAIL` column appears only when at least one result is `unknown`.
 
-Domain checks use IANA's RDAP bootstrap data and query registry RDAP services,
-with WHOIS fallback for TLDs such as `.io` that do not expose RDAP. They do not
-infer registration from DNS. A `free` domain means “not found by the registry”;
-registry reservations, premium rules, and registrar-specific restrictions can
-still prevent purchase.
+| Exit code | Meaning |
+|---|---|
+| `0` | Every requested check completed, even if some names are taken. |
+| `1` | At least one result is unknown, or output failed. |
+| `2` | The command line is invalid. |
 
-## Add another provider
+## Accuracy and privacy
+
+`free` means “not found by the queried service,” not a guarantee that a name can
+be purchased or claimed. Registries and platforms may reserve names, enforce
+premium or eligibility rules, or return incomplete data. Confirm a final choice
+with the registrar or platform before launching.
+
+Names supplied to the CLI are sent to the selected external services. Domain
+checks also retrieve IANA bootstrap data and may connect to a registry WHOIS
+server over port 43.
+
+## Development
+
+```sh
+make check       # formatting, vet, race-enabled tests, and build
+make test        # race-enabled unit tests
+make build       # writes bin/namescout
+```
 
 Providers implement the small [`scout.Checker`](./scout/scout.go) interface:
 
@@ -62,6 +125,10 @@ type Checker interface {
 }
 ```
 
-Add the provider under `providers/`, give it a CLI selector in
+Add a provider under `providers/`, expose its selector in
 `internal/cli/options.go`, and register it in `main.go`. The runner handles
 provider concurrency and deterministic output ordering.
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for contribution guidance,
+[SECURITY.md](./SECURITY.md) for vulnerability reporting, and
+[RELEASING.md](./RELEASING.md) for the private-source release process.
