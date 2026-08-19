@@ -5,13 +5,14 @@ default output is a compact, borderless table designed to be readable without
 repeating the candidate name in every row.
 
 ```console
-$ namescout potentialname --tld com,dev,io --npm --github
-TARGET  STATUS
-.com    taken
-.dev    free
-.io     free
-npm     taken
-github  free
+$ namescout potentialname --tld com,dev,io --npm package,org --github
+TARGET   STATUS
+.com     taken
+.dev     free
+.io      free
+npm-pkg  taken
+npm-org  free
+github   free
 ```
 
 ## Build and use
@@ -25,6 +26,10 @@ go build -o namescout .
 
 Flags can appear before or after the name. `--tld` is repeatable and accepts a
 leading dot. Use `--timeout 20s` to change the overall 10-second timeout.
+
+Use `--npm package`, `--npm org`, or `--npm package,org` to select npm
+namespaces. Bare `--npm` checks both for backward compatibility. For example,
+`prosewire` and `@prosewire` are different namespaces.
 
 GitHub allows unauthenticated checks, but those have a low API rate limit. Set
 `GITHUB_TOKEN` (or `GH_TOKEN`) to use authenticated requests.

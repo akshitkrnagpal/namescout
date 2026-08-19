@@ -42,8 +42,17 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 	if len(opts.TLDs) > 0 {
 		checkers = append(checkers, domain.New(client, opts.TLDs))
 	}
-	if opts.NPM {
-		checkers = append(checkers, npm.New(client))
+	if len(opts.NPMTargets) > 0 {
+		targets := make([]npm.Target, 0, len(opts.NPMTargets))
+		for _, target := range opts.NPMTargets {
+			switch target {
+			case "package":
+				targets = append(targets, npm.TargetPackage)
+			case "org":
+				targets = append(targets, npm.TargetOrg)
+			}
+		}
+		checkers = append(checkers, npm.New(client, targets...))
 	}
 	if opts.GitHub {
 		token := getenv("GITHUB_TOKEN")
@@ -70,11 +79,11 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 
 func writeUsage(w io.Writer) {
 	usage := `Usage:
-  namescout <name> [--tld com,dev,io] [--npm] [--github]
+  namescout <name> [--tld com,dev,io] [--npm package,org] [--github]
 
 Options:
   --tld LIST       Check comma-separated domain TLDs (repeatable)
-  --npm            Check the public npm package registry
+  --npm [TARGETS]  Check npm package, org, or both (default: package,org)
   --github         Check GitHub's shared user/org namespace
   --timeout VALUE  Overall timeout (default: 10s)
   --version        Print the version
